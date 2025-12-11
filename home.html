@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Allima Punchaw Amawta - Generador Inteligente</title>
+
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Framer Motion -->
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+
+    <!-- Lucide Icons (Script version for globals) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MINEDU DATA (Strict Structure) -->
+    <script src="minedu_data.js"></script>
+
+    <style>
+        /* Custom Styles for Glossy/Glass Effect */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+        }
+
+        .glass-input {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(4px);
+            transition: all 0.3s ease;
+        }
+
+        .glass-input:focus {
+            background: rgba(255, 255, 255, 0.95);
+            border-color: rgba(99, 102, 241, 0.6);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+            outline: none;
+        }
+
+        /* Select styling override */
+        select.glass-input {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.5rem center;
+            background-repeat: no-repeat;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+        const { motion, AnimatePresence } = window.Motion;
+        const MINEDU_DATA = window.MINEDU_DATA || {};
+
+        // --- COMPONENTS ---
+
+        // Helper to convert kebab-case to PascalCase
+        const toPascalCase = (str) =>
+            str.replace(/(^\w|-\w)/g, (clear) => clear.replace(/-/, "").toUpperCase());
+
+        // Safe Icon component
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const pascalName = toPascalCase(name);
+            const iconData = window.lucide && window.lucide.icons && (window.lucide.icons[pascalName] || window.lucide.icons[name]);
+
+            if (!iconData) return <span style={{ width: size, height: size, display: 'inline-block' }}></span>;
+
+            if (Array.isArray(iconData)) {
+                return (
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width={size}
+                        height={size}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={className}
+                    >
+                        {iconData.map((element, index) => {
+                            const [tag, attrs] = element;
+                            return React.createElement(tag, { ...attrs, key: index });
+                        })}
+                    </svg>
+                );
+            }
+            return null;
+        };
+
+        const FormField = ({ label, icon, children, infoAction, delay = 0 }) => (
+            <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay }}
+                className="flex flex-col space-y-2 relative group"
+            >
+                <label className="flex items-center text-gray-700 font-semibold text-sm tracking-wide">
+                    <span className="mr-2 text-indigo-600 bg-indigo-50 p-1.5 rounded-lg border border-indigo-100"><Icon name={icon} size={16} /></span>
+                    {label}
+                    {infoAction && (
+                        <button
+                            onClick={(e) => { e.preventDefault(); infoAction(); }}
+                            className="ml-2 text-gray-400 hover:text-indigo-500 transition-colors"
+                            title="Ver información"
+                        >
+                            <Icon name="info" size={14} />
+                        </button>
+                    )}
+                </label>
+                {children}
+            </motion.div>
+        );
+
+        // Enhanced Select Component
+        const GlassSelect = ({ name, value, onChange, options, placeholder, disabled, required = false }) => (
+            <div className="relative">
+                <select
+                    name={name}
+                    value={value}
+                    onChange={onChange}
+                    disabled={disabled}
+                    required={required}
+                    className={`glass-input w-full px-4 py-3 rounded-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-gray-700 font-medium ${!value ? 'text-gray-400' : ''}`}
+                >
+                    <option value="" disabled>{placeholder}</option>
+                    {options.map((opt, idx) => (
+                        <option key={idx} value={opt}>{opt}</option>
+                    ))}
+                </select>
+            </div>
+        );
+
+        const SuggestionBox = ({ suggestions, onSelect, isLoading, isVisible, onClose }) => {
+            if (!isVisible) return null;
+            return (
+                <motion.div
+                    initial={{ opacity: 0, y: -5, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -5, scale: 0.98 }}
+                    className="absolute z-50 w-full mt-2 bg-white/80 backdrop-blur-xl border border-indigo-100 rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto ring-1 ring-black/5"
+                >
+                    {isLoading ? (
+                        <div className="p-6 flex flex-col items-center justify-center text-indigo-500 space-y-2">
+                            <Icon name="loader-2" className="animate-spin" size={24} />
+                            <span className="text-xs font-semibold uppercase tracking-wider">Generando...</span>
+                        </div>
+                    ) : suggestions.length > 0 ? (
+                        <div className="flex flex-col">
+                            <div className="flex justify-between items-center px-4 py-2 bg-indigo-50/50 border-b border-indigo-100">
+                                <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Sugerencias IA</span>
+                                <button onClick={onClose} className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors">
+                                    <Icon name="x" size={14} />
+                                </button>
+                            </div>
+                            {suggestions.map((sug, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => onSelect(sug)}
+                                    className="text-left px-4 py-3 hover:bg-indigo-50 text-sm border-b border-gray-50 last:border-0 transition-colors text-gray-600 hover:text-indigo-800 flex items-start group"
+                                >
+                                    <span className="mt-0.5 mr-2 opacity-0 group-hover:opacity-100 transition-opacity text-indigo-400"><Icon name="arrow-right" size={12} /></span>
+                                    {sug}
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="p-4 text-center text-gray-500 text-sm">
+                            <p>No se encontraron resultados.</p>
+                        </div>
+                    )}
+                </motion.div>
+            );
+        };
+
+        const InfoModal = ({ title, content, isOpen, onClose }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/20 backdrop-blur-sm" onClick={onClose}>
+                    <motion.div
+                        initial={{ scale: 0.95, opacity: 0, y: 10 }}
+                        animate={{ scale: 1, opacity: 1, y: 0 }}
+                        exit={{ scale: 0.95, opacity: 0, y: 10 }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white/90 backdrop-blur-xl rounded-2xl shadow-2xl max-w-md w-full p-6 border border-white/40 ring-1 ring-black/5"
+                    >
+                        <h3 className="text-lg font-bold text-gray-800 flex items-center mb-4">
+                            <span className="p-2 bg-indigo-100 rounded-lg mr-3 text-indigo-600"><Icon name="info" size={20} /></span>
+                            {title}
+                        </h3>
+                        <div className="text-gray-600 text-sm leading-relaxed space-y-2">
+                            {content}
+                        </div>
+                        <button
+                            onClick={onClose}
+                            className="mt-6 w-full py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-semibold shadow-lg shadow-indigo-200 transition-all hover:shadow-indigo-300 active:scale-[0.98]"
+                        >
+                            Entendido
+                        </button>
+                    </motion.div>
+                </div>
+            );
+        };
+
+        const ResultModal = ({ isOpen, session, onDownload, onReset }) => {
+            if (!isOpen || !session) return null;
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-md" role="dialog">
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                        className="bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl max-w-lg w-full p-8 border border-white/50 ring-1 ring-black/5 flex flex-col items-center text-center relative overflow-hidden"
+                    >
+                        {/* Decorative Background */}
+                        <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-indigo-50/80 to-transparent -z-10"></div>
+                        <div className="absolute -top-10 -right-10 w-40 h-40 bg-purple-100 rounded-full blur-3xl opacity-50"></div>
+                        <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-indigo-100 rounded-full blur-3xl opacity-50"></div>
+
+                        {/* Icon */}
+                        <div className="mb-6 p-4 bg-white rounded-full shadow-lg shadow-indigo-100 text-indigo-600 relative z-10">
+                            <Icon name="check-circle-2" size={48} />
+                        </div>
+
+                        <h2 className="text-2xl font-black text-gray-800 mb-2 leading-tight">
+                            ¡Sesión Generada!
+                        </h2>
+
+                        <h3 className="text-lg font-semibold text-indigo-600 mb-4 px-4 line-clamp-2">
+                            {session.titulo_sesion}
+                        </h3>
+
+                        <div className="bg-indigo-50/50 rounded-xl p-4 mb-8 w-full border border-indigo-100/50">
+                            <p className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-1">Propósito</p>
+                            <p className="text-sm text-gray-600 leading-relaxed line-clamp-3">
+                                {session.proposito || "Sesión lista para su descarga."}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col gap-3 w-full">
+                            <button
+                                onClick={onDownload}
+                                className="w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-lg shadow-emerald-200 hover:shadow-emerald-300 transition-all transform hover:scale-[1.02] flex items-center justify-center group"
+                            >
+                                <Icon name="download" className="mr-2 group-hover:animate-bounce" size={20} />
+                                Descargar Word
+                            </button>
+
+                            <button
+                                onClick={onReset}
+                                className="w-full py-3 rounded-xl font-semibold text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center justify-center"
+                            >
+                                <Icon name="refresh-ccw" className="mr-2" size={16} />
+                                Generar otra sesión
+                            </button>
+                        </div>
+                    </motion.div>
+                </div>
+            );
+        };
+
+        // --- MAIN APPLICATION ---
+
+        const SessionGenerator = () => {
+            // STATE
+            const [formData, setFormData] = useState({
+                tema: "EL APARATO DIGESTIVO",
+                nivel: "",
+                grado: "",
+                area: "",
+                competencia: "",
+                capacidad: "",
+                desempeno: "",
+                comp_transversal: "",
+                cap_transversal: "",
+                enfoque: "",
+                valor: "",
+                tiempo: "90"
+            });
+
+            const [customAreaEnabled, setCustomAreaEnabled] = useState(false);
+            const [customAreaValue, setCustomAreaValue] = useState("");
+
+            const [suggestions, setSuggestions] = useState({}); // For pure AI fields (like Desempeño or generic text) & fallbacks
+            const [loadingState, setLoadingState] = useState({ generating: false });
+            const [activeSuggestion, setActiveSuggestion] = useState(null); // Which field is showing AI suggestions
+            const [infoModal, setInfoModal] = useState({ isOpen: false, title: "", content: "" });
+            const [showResultModal, setShowResultModal] = useState(false);
+            const [generatedSession, setGeneratedSession] = useState(null);
+            const [error, setError] = useState(null);
+
+            // DATA VARIABLES based on Selection
+            // 1. Available Areas
+            const availableAreas = useMemo(() => {
+                if (!formData.nivel) return [];
+                return MINEDU_DATA.niveles[formData.nivel]?.areas || [];
+            }, [formData.nivel]);
+
+            // 2. Available Competencies (Strict)
+            const availableCompetencies = useMemo(() => {
+                if (customAreaEnabled) return []; // Custom Area = Manual Entry
+                const areaData = MINEDU_DATA.curriculo[formData.area];
+                if (!areaData) return [];
+                return Object.keys(areaData);
+            }, [formData.area, customAreaEnabled]);
+
+            // 3. Available Capacities (Strict)
+            const availableCapacities = useMemo(() => {
+                if (customAreaEnabled || !formData.competencia) return [];
+                const areaData = MINEDU_DATA.curriculo[formData.area];
+                return areaData ? (areaData[formData.competencia] || []) : [];
+            }, [formData.area, formData.competencia, customAreaEnabled]);
+
+            // 4. Transversals
+            const availableTransversals = useMemo(() => {
+                return Object.keys(MINEDU_DATA.transversales.competencias || {});
+            }, []);
+
+            const availableCapTransversals = useMemo(() => {
+                if (!formData.comp_transversal) return [];
+                return MINEDU_DATA.transversales.competencias[formData.comp_transversal] || [];
+            }, [formData.comp_transversal]);
+
+            // 5. Enfoques
+            const availableEnfoques = useMemo(() => Object.keys(MINEDU_DATA.enfoques || {}), []);
+            const availableValores = useMemo(() => {
+                if (!formData.enfoque) return [];
+                return MINEDU_DATA.enfoques[formData.enfoque]?.valores || [];
+            }, [formData.enfoque]);
+
+
+            // THEME DERIVATION
+            const getTheme = () => {
+                switch (formData.nivel) {
+                    case 'Inicial': return { bg: 'from-emerald-400/10 to-teal-500/10', accent: 'text-teal-600', border: 'border-teal-200' };
+                    case 'Primaria': return { bg: 'from-blue-400/10 to-indigo-500/10', accent: 'text-indigo-600', border: 'border-indigo-200' };
+                    case 'Secundaria': return { bg: 'from-orange-400/10 to-red-500/10', accent: 'text-orange-600', border: 'border-orange-200' };
+                    default: return { bg: 'bg-gray-50', accent: 'text-gray-600', border: 'border-gray-200' };
+                }
+            };
+            const theme = getTheme();
+
+            // DERIVED DATA
+            const getGradeOptions = () => {
+                if (formData.nivel === 'Inicial') return ['0-2 años', '3-5 años'];
+                if (formData.nivel === 'Primaria') return ['1°', '2°', '3°', '4°', '5°', '6°'];
+                if (formData.nivel === 'Secundaria') return ['1°', '2°', '3°', '4°', '5°'];
+                return [];
+            };
+
+            const infoMessages = {
+                'competencia': "Facultad de combinar capacidades para lograr un propósito en una situación determinada.",
+                'capacidad': "Recursos (conocimientos, habilidades, actitudes) para actuar de manera competente.",
+                'desempeno': "Descripción específica y observable de lo que hace el estudiante.",
+                'comp_transversal': "Competencias que se desarrollan a la par que las áreas curriculares (TICs, Autonomía).",
+                'capacidad transversal': "Recursos específicos de la competencia transversal.",
+                'enfoque transversal': "Concepción sobre las personas y sus relaciones que se traduce en valores.",
+                'valor': "Pautas de comportamiento que se fomentan en la comunidad educativa."
+            };
+
+            // HANDLERS
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+
+                // DEPENDENCY LOGIC (Resetting downstream fields)
+                let updates = { [name]: value };
+
+                if (name === 'nivel') {
+                    updates.grado = "";
+                    updates.area = "";
+                    updates.competencia = "";
+                    updates.capacidad = "";
+                    updates.desempeno = "";
+                }
+                else if (name === 'area') {
+                    updates.competencia = "";
+                    updates.capacidad = "";
+                    updates.desempeno = "";
+                }
+                else if (name === 'competencia') {
+                    updates.capacidad = "";
+                    updates.desempeno = ""; // Usually Desempeño depends on Comp
+                }
+                else if (name === 'comp_transversal') {
+                    updates.cap_transversal = "";
+                }
+                else if (name === 'enfoque') {
+                    updates.valor = "";
+                }
+
+                setFormData(prev => ({ ...prev, ...updates }));
+            };
+
+            const handleCustomAreaToggle = (val) => {
+                setCustomAreaEnabled(val);
+                if (!val) {
+                    setFormData(prev => ({ ...prev, area: "" })); // Reset to force dropdown
+                } else {
+                    setFormData(prev => ({ ...prev, area: customAreaValue }));
+                }
+            };
+
+            const handleCustomAreaChange = (e) => {
+                const val = e.target.value;
+                setCustomAreaValue(val);
+                setFormData(prev => ({ ...prev, area: val }));
+            };
+
+            // AI Suggestion Handler (Still useful for Desempeños or Custom Areas)
+            const fetchAISuggestions = async (field, displayTitle) => {
+                if (activeSuggestion === field) {
+                    setActiveSuggestion(null);
+                    return;
+                }
+                // Validation
+                if (!formData.tema || !formData.nivel) {
+                    setInfoModal({
+                        isOpen: true,
+                        title: "Faltan Datos",
+                        content: "Por favor completa el Tema y el Nivel antes de consultar a la IA."
+                    });
+                    return;
+                }
+
+                setActiveSuggestion(field);
+                setLoadingState(prev => ({ ...prev, [field]: true }));
+
+                try {
+                    const payload = {
+                        tema: formData.tema,
+                        nivel: formData.nivel,
+                        grado: formData.grado,
+                        area: formData.area || "General",
+                        campo: displayTitle,
+                        format: 'short'
+                    };
+
+                    const res = await fetch('/suggest', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+
+                    if (data.sugerencias) {
+                        setSuggestions(prev => ({ ...prev, [field]: data.sugerencias }));
+                    } else {
+                        throw new Error("No data");
+                    }
+                } catch (err) {
+                    setSuggestions(prev => ({ ...prev, [field]: ["Error al cargar sugerencias."] }));
+                } finally {
+                    setLoadingState(prev => ({ ...prev, [field]: false }));
+                }
+            };
+
+            const handleAISuggestionSelect = (field, value) => {
+                if (field === 'desempeno') {
+                    setFormData(prev => ({
+                        ...prev,
+                        [field]: prev[field] ? prev[field] + "\n• " + value : "• " + value
+                    }));
+                } else {
+                    setFormData(prev => ({ ...prev, [field]: value }));
+                    setActiveSuggestion(null);
+                }
+            };
+
+            const handleGenerate = async (e) => {
+                e.preventDefault();
+                setLoadingState(prev => ({ ...prev, generating: true }));
+                setError(null);
+                setGeneratedSession(null);
+
+                try {
+                    const res = await fetch('/generate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (data.error) throw new Error(data.error);
+                    setGeneratedSession(data.sesion);
+                    setShowResultModal(true);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoadingState(prev => ({ ...prev, generating: false }));
+                }
+            };
+
+            const handleDownload = async () => {
+                window.location.href = '/download';
+            };
+
+            const handleReset = () => {
+                setFormData({
+                    tema: "EL APARATO DIGESTIVO",
+                    nivel: "",
+                    grado: "",
+                    area: "",
+                    competencia: "",
+                    capacidad: "",
+                    desempeno: "",
+                    comp_transversal: "",
+                    cap_transversal: "",
+                    enfoque: "",
+                    valor: "",
+                    tiempo: "90"
+                });
+                setCustomAreaEnabled(false);
+                setCustomAreaValue("");
+                setSuggestions({});
+                setActiveSuggestion(null);
+                setGeneratedSession(null);
+                setShowResultModal(false);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+
+            return (
+                <div className="container mx-auto px-4 py-12 max-w-5xl">
+                    <AnimatePresence>
+                        <InfoModal
+                            key="modal"
+                            isOpen={infoModal.isOpen}
+                            title={infoModal.title}
+                            content={infoModal.content}
+                            onClose={() => setInfoModal({ ...infoModal, isOpen: false })}
+                        />
+                    </AnimatePresence>
+
+                    {/* HEADER */}
+                    <header className="mb-12 relative z-10 text-center">
+                        <a href="index.html" className="absolute left-0 top-1/2 -translate-y-1/2 bg-white/40 hover:bg-white/60 backdrop-blur-md px-4 py-2 rounded-full font-semibold text-sm text-indigo-900 transition-all flex items-center shadow-lg hover:shadow-xl ring-1 ring-white/50">
+                            <Icon name="arrow-left" size={16} className="mr-2" /> Volver
+                        </a>
+                        <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+                            <h1 className="text-4xl md:text-6xl font-black mb-4 tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 drop-shadow-sm">
+                                ALLIMA PUNCHAW
+                            </h1>
+                            <p className="text-lg text-gray-600 font-medium max-w-2xl mx-auto">
+                                Generador Inteligente de Sesiones de Aprendizaje alineado al CNEB
+                            </p>
+                        </motion.div>
+                    </header>
+
+                    {/* MAIN FORM */}
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="glass-card rounded-3xl p-8 md:p-12 mb-10"
+                    >
+                        <form onSubmit={(e) => e.preventDefault()}>
+
+                            {/* 1. DATOS GENERALES */}
+                            <div className="mb-10">
+                                <h3 className="text-xl font-bold text-gray-800 mb-8 flex items-center pb-3 border-b border-gray-200/50">
+                                    <Icon name="layout-dashboard" className="mr-3 text-indigo-500" />
+                                    Datos Generales
+                                </h3>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    <FormField label="Tema de la Sesión" icon="book-open" delay={0.1}>
+                                        <input
+                                            name="tema"
+                                            value={formData.tema}
+                                            onChange={handleChange}
+                                            className="glass-input w-full px-4 py-3 rounded-xl focus:ring-2 focus:ring-indigo-400 font-medium text-gray-800"
+                                            placeholder="Ej: El Ciclo del Agua"
+                                            required
+                                        />
+                                    </FormField>
+
+                                    <FormField label="Tiempo (minutos)" icon="clock" delay={0.1}>
+                                        <input
+                                            type="number"
+                                            name="tiempo"
+                                            value={formData.tiempo}
+                                            onChange={handleChange}
+                                            min="45" max="180" step="5"
+                                            className="glass-input w-full px-4 py-3 rounded-xl focus:ring-2 focus:ring-indigo-400 font-medium text-gray-800"
+                                        />
+                                    </FormField>
+
+                                    <FormField label="Nivel Educativo" icon="graduation-cap" delay={0.2}>
+                                        <GlassSelect
+                                            name="nivel"
+                                            value={formData.nivel}
+                                            onChange={handleChange}
+                                            options={['Inicial', 'Primaria', 'Secundaria']}
+                                            placeholder="Selecciona el Nivel"
+                                            required
+                                        />
+                                    </FormField>
+
+                                    <FormField label="Grado / Edad" icon="bar-chart-3" delay={0.3}>
+                                        <GlassSelect
+                                            name="grado"
+                                            value={formData.grado}
+                                            onChange={handleChange}
+                                            options={getGradeOptions()}
+                                            placeholder={formData.nivel ? "Selecciona el Grado" : "Selecciona Nivel primero"}
+                                            disabled={!formData.nivel}
+                                            required
+                                        />
+                                    </FormField>
+                                </div>
+
+                                {/* Custom Area Toggle */}
+                                <div className="mt-8 p-6 bg-indigo-50/50 rounded-2xl border border-indigo-100/60">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <span className="text-gray-700 font-semibold flex items-center">
+                                            <Icon name="copy-plus" size={18} className="mr-2 text-indigo-600" />
+                                            Área Curricular
+                                        </span>
+                                        <div className="flex bg-white rounded-lg p-1 shadow-sm border border-gray-100">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCustomAreaToggle(false)}
+                                                className={`px-4 py-1.5 rounded-md text-sm font-bold transition-all ${!customAreaEnabled ? 'bg-indigo-100 text-indigo-700 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                            >Estándar</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCustomAreaToggle(true)}
+                                                className={`px-4 py-1.5 rounded-md text-sm font-bold transition-all ${customAreaEnabled ? 'bg-indigo-100 text-indigo-700 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                            >Personalizada</button>
+                                        </div>
+                                    </div>
+
+                                    {!customAreaEnabled ? (
+                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                                            <GlassSelect
+                                                name="area"
+                                                value={formData.area}
+                                                onChange={handleChange}
+                                                options={availableAreas}
+                                                placeholder={formData.nivel ? "Selecciona el Área" : "Primero selecciona Nivel"}
+                                                disabled={!formData.nivel}
+                                                required={!customAreaEnabled}
+                                            />
+                                        </motion.div>
+                                    ) : (
+                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                                            <input
+                                                type="text"
+                                                value={customAreaValue}
+                                                onChange={handleCustomAreaChange}
+                                                placeholder="Ej: Robótica Educativa"
+                                                className="glass-input w-full px-4 py-3 rounded-xl border-indigo-200 focus:ring-2 focus:ring-indigo-400 bg-white"
+                                                required={customAreaEnabled}
+                                            />
+                                        </motion.div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* 2. COMPETENCIAS Y CAPACIDADES */}
+                            {formData.nivel && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 30 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className={`mb-10 p-8 rounded-3xl border border-white/60 shadow-inner bg-gradient-to-br ${theme.bg}`}
+                                >
+                                    <h3 className={`text-xl font-bold mb-8 flex items-center ${theme.accent}`}>
+                                        <Icon name="brain-circuit" className="mr-3" />
+                                        Currículo Nacional (CNEB)
+                                    </h3>
+
+                                    <div className="flex flex-col gap-8">
+                                        <FormField
+                                            label="Competencia"
+                                            icon="target"
+                                            infoAction={() => setInfoModal({ isOpen: true, title: "Competencia", content: infoMessages['competencia'] })}
+                                        >
+                                            {customAreaEnabled ? (
+                                                <input
+                                                    name="competencia"
+                                                    value={formData.competencia}
+                                                    onChange={handleChange}
+                                                    placeholder="Escribe la competencia..."
+                                                    className="glass-input w-full px-4 py-3 rounded-xl"
+                                                />
+                                            ) : (
+                                                <GlassSelect
+                                                    name="competencia"
+                                                    value={formData.competencia}
+                                                    onChange={handleChange}
+                                                    options={availableCompetencies}
+                                                    placeholder={availableCompetencies.length ? "Selecciona la Competencia" : "Primero selecciona un Área válida"}
+                                                    disabled={!availableCompetencies.length}
+                                                />
+                                            )}
+                                        </FormField>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                            <FormField
+                                                label="Capacidad"
+                                                icon="wrench"
+                                                infoAction={() => setInfoModal({ isOpen: true, title: "Capacidad", content: infoMessages['capacidad'] })}
+                                            >
+                                                {customAreaEnabled ? (
+                                                    <input
+                                                        name="capacidad"
+                                                        value={formData.capacidad}
+                                                        onChange={handleChange}
+                                                        placeholder="Escribe la capacidad..."
+                                                        className="glass-input w-full px-4 py-3 rounded-xl"
+                                                    />
+                                                ) : (
+                                                    <GlassSelect
+                                                        name="capacidad"
+                                                        value={formData.capacidad}
+                                                        onChange={handleChange}
+                                                        options={availableCapacities}
+                                                        placeholder={availableCapacities.length ? "Selecciona la Capacidad" : "Primero selecciona Competencia"}
+                                                        disabled={!availableCapacities.length}
+                                                    />
+                                                )}
+                                            </FormField>
+
+                                            <FormField
+                                                label="Desempeño (IA Asistente)"
+                                                icon="sparkles"
+                                                infoAction={() => setInfoModal({ isOpen: true, title: "Desempeño", content: infoMessages['desempeno'] })}
+                                            >
+                                                <div className="relative">
+                                                    <textarea
+                                                        name="desempeno"
+                                                        value={formData.desempeno}
+                                                        onChange={handleChange} // Allow manual edit
+                                                        placeholder="Escribe o usa la IA para generar el desempeño..."
+                                                        className="glass-input w-full px-4 py-3 rounded-xl h-[54px] min-h-[54px] resize-none text-sm leading-snug"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => fetchAISuggestions('desempeno', 'Desempeño')}
+                                                        className="absolute right-2 top-2 p-1.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-600 rounded-lg transition-colors"
+                                                        title="Sugerir con IA"
+                                                    >
+                                                        <Icon name="wand-2" size={16} />
+                                                    </button>
+                                                    <SuggestionBox
+                                                        isVisible={activeSuggestion === 'desempeno'}
+                                                        isLoading={loadingState.desempeno}
+                                                        suggestions={suggestions.desempeno || []}
+                                                        onSelect={(val) => handleAISuggestionSelect('desempeno', val)}
+                                                        onClose={() => setActiveSuggestion(null)}
+                                                    />
+                                                </div>
+                                                <span className="text-xs text-gray-400 mt-1 ml-1 block">El CNEB tiene miles de desempeños. Usa la IA para encontrar el exacto o escríbelo.</span>
+                                            </FormField>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {/* 3. TRANSVERSALES */}
+                            {formData.nivel && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 30 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.2 }}
+                                    className="mb-10"
+                                >
+                                    <h3 className="text-xl font-bold text-gray-800 mb-8 flex items-center pb-3 border-b border-gray-200/50">
+                                        <Icon name="compass" className="mr-3 text-indigo-500" />
+                                        Transversalidad
+                                    </h3>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                        <div className="bg-white/40 p-6 rounded-2xl border border-white/50 space-y-6">
+                                            <h4 className="font-bold text-gray-700 text-sm uppercase tracking-wider mb-4">Competencias Transversales</h4>
+                                            <FormField label="Competencia" icon="globe">
+                                                <GlassSelect
+                                                    name="comp_transversal"
+                                                    value={formData.comp_transversal}
+                                                    onChange={handleChange}
+                                                    options={availableTransversals}
+                                                    placeholder="Selecciona..."
+                                                />
+                                            </FormField>
+                                            <FormField label="Capacidad" icon="zap">
+                                                <GlassSelect
+                                                    name="cap_transversal"
+                                                    value={formData.cap_transversal}
+                                                    onChange={handleChange}
+                                                    options={availableCapTransversals}
+                                                    placeholder="Selecciona Comp. primero..."
+                                                    disabled={!availableCapTransversals.length}
+                                                />
+                                            </FormField>
+                                        </div>
+
+                                        <div className="bg-white/40 p-6 rounded-2xl border border-white/50 space-y-6">
+                                            <h4 className="font-bold text-gray-700 text-sm uppercase tracking-wider mb-4">Enfoques Transversales</h4>
+                                            <FormField label="Enfoque" icon="scroll">
+                                                <GlassSelect
+                                                    name="enfoque"
+                                                    value={formData.enfoque}
+                                                    onChange={handleChange}
+                                                    options={availableEnfoques}
+                                                    placeholder="Selecciona..."
+                                                />
+                                            </FormField>
+                                            <FormField label="Valor" icon="heart">
+                                                <GlassSelect
+                                                    name="valor"
+                                                    value={formData.valor}
+                                                    onChange={handleChange}
+                                                    options={availableValores}
+                                                    placeholder="Selecciona Enfoque primero..."
+                                                    disabled={!availableValores.length}
+                                                />
+                                            </FormField>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {/* ACTION BUTTON */}
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
+                                type="button"
+                                onClick={handleGenerate}
+                                disabled={loadingState.generating}
+                                className={`w-full py-5 rounded-2xl font-bold text-lg shadow-xl shadow-indigo-300 transition-all flex items-center justify-center ${loadingState.generating ? 'bg-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-indigo-400'}`}
+                            >
+                                {loadingState.generating ? (
+                                    <>
+                                        <Icon name="loader-2" className="animate-spin mr-3" />
+                                        Diseñando Experiencia de Aprendizaje...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Icon name="wand-2" className="mr-3" />
+                                        Generar Sesión Ahora
+                                    </>
+                                )}
+                            </motion.button>
+
+                        </form>
+                    </motion.div>
+
+                    {/* RESULTS MODAL (Replaces Inline Section) */}
+                    <AnimatePresence>
+                        {showResultModal && (
+                            <ResultModal
+                                isOpen={showResultModal}
+                                session={generatedSession}
+                                onDownload={handleDownload}
+                                onReset={handleReset}
+                            />
+                        )}
+                    </AnimatePresence>
+
+                    {error && (
+                        <div className="fixed bottom-4 right-4 bg-red-100 text-red-700 px-6 py-4 rounded-xl border border-red-200 shadow-2xl flex items-center z-50">
+                            <Icon name="alert-triangle" className="mr-3" />
+                            {error}
+                        </div>
+                    )}
+
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SessionGenerator />);
+    </script>
+</body>
+
+</html>
